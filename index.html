@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TODO App</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #f0f2f5;
+      --card:        #ffffff;
+      --text:        #1a1a2e;
+      --muted:       #6b7280;
+      --border:      #e5e7eb;
+      --primary:     #6366f1;
+      --primary-h:   #4f46e5;
+      --danger:      #ef4444;
+      --success:     #10b981;
+      --shadow:      0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -1px rgba(0,0,0,.06);
+      --shadow-lg:   0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -2px rgba(0,0,0,.05);
+      --radius:      12px;
+      --ease:        all 0.2s ease;
+    }
+
+    [data-theme="dark"] {
+      --bg:        #0f172a;
+      --card:      #1e293b;
+      --text:      #f1f5f9;
+      --muted:     #94a3b8;
+      --border:    #334155;
+      --shadow:    0 4px 6px -1px rgba(0,0,0,.4);
+      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,.4);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 2.25rem 1rem 3rem;
+      text-align: center;
+      position: relative;
+    }
+    .header h1 { color: #fff; font-size: 2rem; font-weight: 700; letter-spacing: -.5px; }
+    .header p  { color: rgba(255,255,255,.75); margin-top: .25rem; font-size: .875rem; }
+
+    .theme-toggle {
+      position: absolute; top: 1rem; right: 1rem;
+      background: rgba(255,255,255,.2); border: none; color: #fff;
+      width: 40px; height: 40px; border-radius: 50%;
+      cursor: pointer; font-size: 1.1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: var(--ease);
+    }
+    .theme-toggle:hover { background: rgba(255,255,255,.35); }
+
+    /* ── Main container ──────────────────────────── */
+    .main {
+      max-width: 600px;
+      margin: -1.5rem auto 3rem;
+      padding: 0 1rem;
+    }
+
+    /* ── Input card ──────────────────────────────── */
+    .input-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .input-row { display: flex; gap: .75rem; }
+
+    .input-field {
+      flex: 1;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: .75rem 1rem;
+      font-size: 1rem;
+      color: var(--text);
+      background: var(--bg);
+      outline: none;
+      transition: var(--ease);
+    }
+    .input-field:focus { border-color: var(--primary); }
+    .input-field::placeholder { color: var(--muted); }
+
+    .add-btn {
+      background: var(--primary); color: #fff;
+      border: none; border-radius: 8px;
+      padding: .75rem 1.25rem;
+      font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: var(--ease); white-space: nowrap;
+    }
+    .add-btn:hover  { background: var(--primary-h); transform: translateY(-1px); }
+    .add-btn:active { transform: translateY(0); }
+
+    /* ── Filter tabs ─────────────────────────────── */
+    .filter-tabs {
+      display: flex;
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: .3rem;
+      margin-bottom: 1rem;
+      box-shadow: var(--shadow);
+      gap: .25rem;
+    }
+    .filter-tab {
+      flex: 1; border: none; background: transparent;
+      color: var(--muted);
+      padding: .6rem 1rem; border-radius: 8px;
+      cursor: pointer; font-size: .875rem; font-weight: 500;
+      transition: var(--ease);
+    }
+    .filter-tab.active { background: var(--primary); color: #fff; }
+    .filter-tab:not(.active):hover { background: var(--border); color: var(--text); }
+
+    /* ── Todo list ───────────────────────────────── */
+    .todo-list {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .todo-item {
+      display: flex; align-items: center; gap: .75rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      transition: var(--ease);
+      animation: slideIn .2s ease;
+    }
+    .todo-item:last-child { border-bottom: none; }
+    .todo-item:hover { background: var(--bg); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .todo-item.removing {
+      animation: slideOut .2s ease forwards;
+    }
+    @keyframes slideOut {
+      to { opacity: 0; transform: translateX(16px); }
+    }
+
+    /* Custom checkbox */
+    .checkbox-wrap { position: relative; flex-shrink: 0; }
+    .checkbox-input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .checkbox-custom {
+      width: 22px; height: 22px;
+      border: 2px solid var(--border);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: var(--ease); flex-shrink: 0;
+    }
+    .checkbox-input:checked + .checkbox-custom {
+      background: var(--success); border-color: var(--success);
+    }
+    .checkbox-input:checked + .checkbox-custom::after {
+      content: '✓'; color: #fff; font-size: 12px; font-weight: 700;
+    }
+    .checkbox-custom:hover { border-color: var(--success); }
+
+    /* Todo text */
+    .todo-text {
+      flex: 1; font-size: .95rem; line-height: 1.5;
+      cursor: pointer; word-break: break-word;
+    }
+    .todo-item.completed .todo-text {
+      text-decoration: line-through; color: var(--muted);
+    }
+
+    /* Inline edit */
+    .edit-input {
+      flex: 1;
+      border: 2px solid var(--primary); border-radius: 6px;
+      padding: .3rem .6rem; font-size: .95rem;
+      color: var(--text); background: var(--bg); outline: none;
+    }
+
+    /* Delete button */
+    .delete-btn {
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; padding: .25rem; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: var(--ease); flex-shrink: 0;
+    }
+    .todo-item:hover .delete-btn { opacity: 1; }
+    .delete-btn:hover { color: var(--danger); background: rgba(239,68,68,.1); }
+
+    /* ── Empty state ─────────────────────────────── */
+    .empty-state {
+      text-align: center; padding: 3rem 1rem; color: var(--muted);
+    }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: .75rem; }
+    .empty-state p { font-size: .9rem; }
+
+    /* ── Footer ──────────────────────────────────── */
+    .footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .875rem 1.25rem;
+      background: var(--card); border-radius: var(--radius);
+      margin-top: 1rem; box-shadow: var(--shadow);
+      font-size: .875rem; color: var(--muted);
+    }
+    .clear-btn {
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: .875rem;
+      padding: .25rem .5rem; border-radius: 4px;
+      transition: var(--ease);
+    }
+    .clear-btn:hover:not(:disabled) { color: var(--danger); background: rgba(239,68,68,.1); }
+    .clear-btn:disabled { opacity: .4; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<header class="header">
+  <button class="theme-toggle" id="themeToggle" title="テーマ切替">🌙</button>
+  <h1>✅ TODO</h1>
+  <p>タスクをダブルクリックで編集できます</p>
+</header>
+
+<main class="main">
+  <div class="input-card">
+    <div class="input-row">
+      <input
+        type="text" id="todoInput" class="input-field"
+        placeholder="新しいタスクを入力… (Enter で追加)"
+        maxlength="200"
+      />
+      <button class="add-btn" id="addBtn">追加</button>
+    </div>
+  </div>
+
+  <div class="filter-tabs">
+    <button class="filter-tab active" data-filter="all">すべて</button>
+    <button class="filter-tab" data-filter="active">未完了</button>
+    <button class="filter-tab" data-filter="completed">完了済み</button>
+  </div>
+
+  <div class="todo-list" id="todoList"></div>
+
+  <div class="footer">
+    <span id="taskCount"></span>
+    <button class="clear-btn" id="clearBtn" disabled>完了済みを削除</button>
+  </div>
+</main>
+
+<script>
+  // ── State ─────────────────────────────────────────
+  const state = {
+    todos:  JSON.parse(localStorage.getItem('todos') || '[]'),
+    filter: 'all',
+    theme:  localStorage.getItem('theme') || 'light',
+  };
+
+  // ── Helpers ───────────────────────────────────────
+  const uid  = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const save = () => localStorage.setItem('todos', JSON.stringify(state.todos));
+  const esc  = s  => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.getElementById('themeToggle').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+  }
+
+  function filtered() {
+    if (state.filter === 'active')    return state.todos.filter(t => !t.completed);
+    if (state.filter === 'completed') return state.todos.filter(t =>  t.completed);
+    return state.todos;
+  }
+
+  // ── Actions ───────────────────────────────────────
+  function addTodo(text) {
+    text = text.trim();
+    if (!text) return;
+    state.todos.unshift({ id: uid(), text, completed: false });
+    save(); render();
+  }
+
+  function toggleTodo(id) {
+    const t = state.todos.find(t => t.id === id);
+    if (t) { t.completed = !t.completed; save(); render(); }
+  }
+
+  function deleteTodo(id) {
+    const el = document.querySelector(`[data-id="${id}"]`);
+    if (!el) return;
+    el.classList.add('removing');
+    setTimeout(() => {
+      state.todos = state.todos.filter(t => t.id !== id);
+      save(); render();
+    }, 200);
+  }
+
+  function startEdit(id) {
+    const item = document.querySelector(`[data-id="${id}"]`);
+    const todo = state.todos.find(t => t.id === id);
+    if (!item || !todo || todo.completed) return;
+
+    const textEl = item.querySelector('.todo-text');
+    const inp    = document.createElement('input');
+    inp.type      = 'text';
+    inp.className = 'edit-input';
+    inp.value     = todo.text;
+    inp.maxLength = 200;
+    textEl.replaceWith(inp);
+    inp.focus(); inp.select();
+
+    let done = false;
+    function commit() {
+      if (done) return; done = true;
+      const v = inp.value.trim();
+      if (v && v !== todo.text) { todo.text = v; save(); }
+      render();
+    }
+    inp.addEventListener('blur',    commit);
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  { e.preventDefault(); commit(); }
+      if (e.key === 'Escape') { done = true; render(); }
+    });
+  }
+
+  function clearCompleted() {
+    state.todos = state.todos.filter(t => !t.completed);
+    save(); render();
+  }
+
+  // ── Render ────────────────────────────────────────
+  function render() {
+    const list   = document.getElementById('todoList');
+    const items  = filtered();
+
+    list.innerHTML = '';
+
+    if (items.length === 0) {
+      const msgs = {
+        all:       ['📝', 'タスクがありません。追加してみましょう！'],
+        active:    ['🎯', '未完了のタスクはありません'],
+        completed: ['🎉', '完了済みのタスクはありません'],
+      };
+      const [icon, msg] = msgs[state.filter];
+      list.innerHTML = `<div class="empty-state"><div class="icon">${icon}</div><p>${msg}</p></div>`;
+    } else {
+      items.forEach(todo => list.appendChild(makeTodoEl(todo)));
+    }
+
+    const activeCount = state.todos.filter(t => !t.completed).length;
+    document.getElementById('taskCount').textContent =
+      `${activeCount} 件の未完了タスク`;
+
+    const clearBtn = document.getElementById('clearBtn');
+    clearBtn.disabled = !state.todos.some(t => t.completed);
+
+    document.querySelectorAll('.filter-tab').forEach(tab =>
+      tab.classList.toggle('active', tab.dataset.filter === state.filter)
+    );
+  }
+
+  function makeTodoEl(todo) {
+    const item = document.createElement('div');
+    item.className = `todo-item${todo.completed ? ' completed' : ''}`;
+    item.setAttribute('data-id', todo.id);
+
+    item.innerHTML = `
+      <label class="checkbox-wrap">
+        <input type="checkbox" class="checkbox-input" ${todo.completed ? 'checked' : ''} />
+        <span class="checkbox-custom"></span>
+      </label>
+      <span class="todo-text">${esc(todo.text)}</span>
+      <button class="delete-btn" title="削除">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+          <path d="M10 11v6M14 11v6"/>
+          <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+        </svg>
+      </button>`;
+
+    item.querySelector('.checkbox-input').addEventListener('change', () => toggleTodo(todo.id));
+    item.querySelector('.todo-text').addEventListener('dblclick',    () => startEdit(todo.id));
+    item.querySelector('.delete-btn').addEventListener('click',      () => deleteTodo(todo.id));
+
+    return item;
+  }
+
+  // ── Event Listeners ───────────────────────────────
+  document.getElementById('addBtn').addEventListener('click', () => {
+    const inp = document.getElementById('todoInput');
+    addTodo(inp.value); inp.value = ''; inp.focus();
+  });
+
+  document.getElementById('todoInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      addTodo(e.target.value); e.target.value = '';
+    }
+  });
+
+  document.querySelectorAll('.filter-tab').forEach(tab =>
+    tab.addEventListener('click', () => { state.filter = tab.dataset.filter; render(); })
+  );
+
+  document.getElementById('clearBtn').addEventListener('click', clearCompleted);
+
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('theme', state.theme);
+    applyTheme();
+  });
+
+  // ── Init ──────────────────────────────────────────
+  applyTheme();
+  render();
+</script>
+</body>
+</html>
